@@ -1,0 +1,20 @@
+# Imagens no Docker Hub, as mesmas da Unidade 1 (não precisa reconstruir)
+backend:
+  image: marcospaulo1991/guess-game-backend:1.0.0
+  hpa:
+    minReplicas: 2
+    maxReplicas: 5
+    cpu: 50          # % do request de CPU
+
+frontend:
+  image: marcospaulo1991/guess-game-frontend:1.0.0
+  replicas: 1
+
+postgres:
+  image: postgres:16.6-alpine
+  storage: 1Gi
+
+db:
+  name: guess
+  user: guess
+  password: guess-lab-pass

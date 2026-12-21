@@ -1,0 +1,104 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  # sem "replicas": quem controla o número de pods é o HPA (mínimo 2)
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # espera o banco aceitar conexão antes de subir o Flask
+      initContainers:
+      - name: espera-banco
+        image: {{ .Values.postgres.image }}
+        command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo aguardando o banco; sleep 2; done"]
+      containers:
+      - name: backend
+        image: {{ .Values.backend.image }}
+        ports:
+        - containerPort: 5000
+          name: http
+        env:
+        - name: FLASK_DB_TYPE
+          value: postgres
+        - name: FLASK_DB_HOST
+          value: postgres
+        - name: FLASK_DB_PORT
+          value: "5432"
+        - name: FLASK_DB_NAME
+          valueFrom:
+            secretKeyRef:
+              name: postgres
+              key: POSTGRES_DB
+        - name: FLASK_DB_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres
+              key: POSTGRES_USER
+        - name: FLASK_DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres
+              key: POSTGRES_PASSWORD
+        readinessProbe:
+          tcpSocket:
+            port: 5000
+          periodSeconds: 5
+        # mesmo script do healthcheck da Unidade 1: joga uma partida de teste e,
+        # se o backend perdeu a conexão com o banco, o container é reiniciado
+        livenessProbe:
+          exec:
+            command: ["python", "/opt/healthcheck.py"]
+          initialDelaySeconds: 20
+          periodSeconds: 30
+          timeoutSeconds: 8
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "250m"
+          limits:
+            memory: "256Mi"
+            cpu: "500m"
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  type: ClusterIP
+  ports:
+  - port: 5000
+    targetPort: 5000
+    name: http
+  selector:
+    app: backend
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: backend
+  minReplicas: {{ .Values.backend.hpa.minReplicas }}
+  maxReplicas: {{ .Values.backend.hpa.maxReplicas }}
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: {{ .Values.backend.hpa.cpu }}
