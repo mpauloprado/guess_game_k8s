@@ -26,6 +26,11 @@ spec:
       labels:
         app: postgres
     spec:
+      # roda como o usuário postgres (70) da imagem alpine, não como root
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
       containers:
       - name: postgres
         image: {{ .Values.postgres.image }}

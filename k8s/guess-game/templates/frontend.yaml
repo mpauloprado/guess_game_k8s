@@ -7,7 +7,7 @@ metadata:
 data:
   default.conf: |
     server {
-        listen 80;
+        listen 8080;
         server_name _;
 
         # API: /api/... vai para o Service "backend", que distribui entre os pods
@@ -52,6 +52,10 @@ spec:
       labels:
         app: frontend
     spec:
+      # roda como o usuário nginx (101) da imagem, não como root; por isso escuta na 8080
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
       # o nginx precisa achar o nome "backend" ao iniciar; o "nginx -t" falha até o DNS do cluster responder
       initContainers:
       - name: espera-dns
@@ -60,24 +64,33 @@ spec:
         volumeMounts:
         - name: nginx-conf
           mountPath: /etc/nginx/conf.d
+        - name: cache
+          mountPath: /var/cache/nginx
+        - name: run
+          mountPath: /run
       containers:
       - name: frontend
         image: {{ .Values.frontend.image }}
         ports:
-        - containerPort: 80
+        - containerPort: 8080
           name: http
         volumeMounts:
         - name: nginx-conf
           mountPath: /etc/nginx/conf.d
+        # pastas onde o nginx escreve (sem root ele não tem permissão nas da imagem)
+        - name: cache
+          mountPath: /var/cache/nginx
+        - name: run
+          mountPath: /run
         readinessProbe:
           httpGet:
             path: /nginx-health
-            port: 80
+            port: 8080
           periodSeconds: 5
         livenessProbe:
           httpGet:
             path: /nginx-health
-            port: 80
+            port: 8080
           periodSeconds: 10
         resources:
           requests:
@@ -90,6 +103,10 @@ spec:
       - name: nginx-conf
         configMap:
           name: frontend-nginx
+      - name: cache
+        emptyDir: {}
+      - name: run
+        emptyDir: {}
 
 ---
 apiVersion: v1
@@ -102,7 +119,7 @@ spec:
   type: ClusterIP
   ports:
   - port: 80
-    targetPort: 80
+    targetPort: 8080
     name: http
   selector:
     app: frontend

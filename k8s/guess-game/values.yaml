@@ -4,7 +4,7 @@ backend:
   hpa:
     minReplicas: 2
     maxReplicas: 5
-    cpu: 50          # % do request de CPU
+    cpu: 70          # % do request de CPU
 
 frontend:
   image: marcospaulo1991/guess-game-frontend:1.0.0

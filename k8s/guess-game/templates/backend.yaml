@@ -14,11 +14,17 @@ spec:
       labels:
         app: backend
     spec:
+      # não roda como root (é o usuário 10001 que a imagem do backend já usa)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
       # espera o banco aceitar conexão antes de subir o Flask
       initContainers:
       - name: espera-banco
         image: {{ .Values.postgres.image }}
         command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo aguardando o banco; sleep 2; done"]
+        securityContext:
+          runAsUser: 70     # usuário postgres da imagem
       containers:
       - name: backend
         image: {{ .Values.backend.image }}

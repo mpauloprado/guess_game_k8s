@@ -88,10 +88,10 @@ navegador -> port-forward :8081 -> NGINX Gateway Fabric -> HTTPRoute -> Service 
 |---|---|---|
 | Deployment | `frontend` | NGINX com o React, 1 réplica |
 | ConfigMap | `frontend-nginx` | `nginx.conf` do Kubernetes, montado no lugar do arquivo da imagem |
-| Service (ClusterIP) | `frontend` | Porta 80 do frontend, usada pelo port-forward e pelo Gateway |
+| Service (ClusterIP) | `frontend` | Porta 80 do frontend (8080 no pod), usada pelo port-forward e pelo Gateway |
 | Deployment | `backend` | API Flask do jogo; o número de réplicas fica com o HPA |
 | Service (ClusterIP) | `backend` | Porta 5000; o NGINX manda `/api` para ele e ele distribui entre os pods |
-| HorizontalPodAutoscaler | `backend` | Mantém de 2 a 5 réplicas do backend, mirando 50% de CPU |
+| HorizontalPodAutoscaler | `backend` | Mantém de 2 a 5 réplicas do backend, mirando 70% de CPU |
 | StatefulSet | `postgres` | PostgreSQL 16, 1 réplica |
 | Service (headless) | `postgres` | Nome `postgres` para o backend achar o banco |
 | PersistentVolumeClaim | `dados-postgres-0` | 1 Gi no StorageClass `local-path` do k3d, onde ficam os dados |
@@ -114,9 +114,10 @@ reiniciava algumas vezes antes de subir.
 **Balanceamento.** No Docker quem balanceava era o NGINX. Aqui é o Service `backend`: o NGINX manda tudo para o nome
 `backend` e o Kubernetes distribui as conexões entre os pods que estão prontos (`readinessProbe`).
 
-**Autoscale.** O backend tem `requests` de CPU (250m), que é a base do cálculo do HPA. Acima de 50% de uso médio o HPA
+**Autoscale.** O backend tem `requests` de CPU (250m), que é a base do cálculo do HPA. Acima de 70% de uso médio o HPA
 cria réplicas, até 5; quando a carga passa, volta para 2. O Deployment não define `replicas`, para não brigar com o
-HPA a cada `helm upgrade`. O k3d já vem com o metrics-server, que fornece as métricas.
+HPA a cada `helm upgrade`. O k3d já vem com o metrics-server, que fornece as métricas. Usei 70% e não 50%, porque com
+alvo baixo o número de réplicas fica subindo e descendo à toa.
 
 **Banco.** StatefulSet com `volumeClaimTemplates`, como no lab da disciplina, para o volume ficar ligado ao
 `postgres-0`. Usuário e senha ficam num Secret. O backend tem um `initContainer` que espera o banco responder antes
@@ -125,6 +126,10 @@ de subir, porque ele abre a conexão só uma vez ao iniciar.
 **Resiliência.** A `livenessProbe` do backend roda o mesmo script de healthcheck da Unidade 1 (já está na imagem): ele
 joga uma partida de teste e, se o backend perdeu a conexão com o banco, o container é reiniciado. Se um pod cair, o
 Deployment cria outro.
+
+**Sem root.** Nenhum pod roda como root (`runAsNonRoot`). O backend já usa o usuário 10001 da imagem, o banco usa o
+usuário `postgres` (70) e o frontend usa o usuário `nginx` (101). Sem root o nginx não pode abrir a porta 80 nem
+escrever nas pastas da imagem, então ele escuta na 8080 e usa dois volumes `emptyDir`; o Service continua na porta 80.
 
 ## Testar o autoscale (HPA)
 
@@ -141,7 +146,7 @@ kubectl run carga --rm -it --image=busybox:1.36 --restart=Never -- /bin/sh -c \
   'for i in 1 2 3 4 5 6 7 8; do (while true; do wget -q -O /dev/null --header "Content-Type: application/json" --post-data "{\"password\":\"teste\"}" http://frontend/api/create; done) & done; wait'
 ```
 
-Em menos de um minuto o uso passa de 50% e o número de réplicas sobe. Pare a carga com `Ctrl+C`; uns 5 minutos depois
+Em menos de um minuto o uso passa de 70% e o número de réplicas sobe. Pare a carga com `Ctrl+C`; uns 5 minutos depois
 o HPA volta para 2 réplicas.
 
 ## Atualizar uma versão
@@ -176,3 +181,4 @@ No Kali, com k3d 5.9.0 (k3s 1.35), partindo de um clone limpo e seguindo este RE
 - apaguei um pod do backend e o `postgres-0`: o Deployment e o StatefulSet recriaram os pods, os backends sem conexão
   foram reiniciados pela `livenessProbe` e a partida criada antes continuou lá;
 - `helm upgrade`, `helm rollback` e a remoção com `helm uninstall`.
+- usuário de cada pod com `kubectl exec ... -- id -u`: 101 no frontend, 10001 no backend e 70 no banco.
