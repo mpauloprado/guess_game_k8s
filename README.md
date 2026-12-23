@@ -80,8 +80,8 @@ Em outro, gerar carga (4 laços de requisições ao mesmo tempo, direto no Servi
 kubectl run carga --image=busybox:1.36 --restart=Never -- sh -c "for i in 1 2 3 4; do (while true; do wget -q -O /dev/null http://backend:5000/health; done) & done; wait"
 ```
 
-Em cerca de um minuto o backend passa de 70% de CPU e as réplicas aumentam (no meu teste foi de 2 para 5). Para parar a
-carga:
+Em cerca de um minuto o backend passa de 70% de CPU e as réplicas aumentam. Quanto sobe depende da CPU da máquina: no meu
+teste, numa máquina com 4 CPUs, foi de 2 para 5; na VM do curso, com 2 CPUs, foi de 2 para 3. Para parar a carga:
 
 ```bash
 kubectl delete pod carga --now
