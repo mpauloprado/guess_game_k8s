@@ -74,13 +74,13 @@ Em um terminal:
 kubectl get hpa backend -w
 ```
 
-Em outro, gerar carga:
+Em outro, gerar carga (4 laços de requisições ao mesmo tempo, direto no Service do backend):
 
 ```bash
-kubectl run carga --image=busybox:1.36 --restart=Never -- sh -c "while true; do wget -q -O /dev/null http://frontend/api/health; done"
+kubectl run carga --image=busybox:1.36 --restart=Never -- sh -c "for i in 1 2 3 4; do (while true; do wget -q -O /dev/null http://backend:5000/health; done) & done; wait"
 ```
 
-Em um ou dois minutos o backend passa de 70% de CPU e as réplicas aumentam (no meu teste foi de 2 para 4). Para parar a
+Em cerca de um minuto o backend passa de 70% de CPU e as réplicas aumentam (no meu teste foi de 2 para 5). Para parar a
 carga:
 
 ```bash
