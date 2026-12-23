@@ -1,5 +1,4 @@
-# O nginx.conf que está dentro da imagem usa o DNS do Docker (127.0.0.11), que não existe
-# no Kubernetes. Este ConfigMap substitui o arquivo sem precisar reconstruir a imagem.
+# Configuração do NGINX no cluster, montada em /etc/nginx/conf.d
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -10,7 +9,7 @@ data:
         listen 8080;
         server_name _;
 
-        # API: /api/... vai para o Service "backend", que distribui entre os pods
+        # API: /api/... vai para o Service "backend" (o DNS do cluster resolve o nome), que distribui entre os pods
         location /api/ {
             proxy_pass http://backend:5000/;
             proxy_set_header Host              $host;

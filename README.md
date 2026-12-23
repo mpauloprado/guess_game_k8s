@@ -47,7 +47,7 @@ Os objetos estão em `k8s/guess-game/templates`, um arquivo por componente. Imag
 | Componente | Objeto | O que faz |
 |---|---|---|
 | Frontend | Deployment | NGINX com as páginas do React; manda `/api` para o backend |
-| | ConfigMap | Configuração do NGINX. A da imagem usava o DNS do Docker, que não existe no Kubernetes |
+| | ConfigMap | Configuração do NGINX, montada no container: porta 8080 e o endereço do backend (`backend:5000`) |
 | | Service | Entrada do jogo |
 | Backend | Deployment | API Flask do jogo |
 | | HPA | Mantém de 2 a 5 réplicas, com alvo de 70% de CPU |
@@ -56,8 +56,8 @@ Os objetos estão em `k8s/guess-game/templates`, um arquivo por componente. Imag
 | | Secret | Nome do banco, usuário e senha |
 | | Service | Nome fixo (`postgres`) para o backend achar o banco |
 
-O backend só inicia depois que o banco responde (`initContainer`), e as probes reiniciam o pod que travar. Nenhum pod roda
-como root.
+O backend só inicia depois que o banco responde (`initContainer`). A readiness tira do Service o pod que ainda não está pronto, e
+a liveness reinicia o container que travar. Nenhum pod roda como root.
 
 ## Testar o HPA
 
