@@ -99,7 +99,7 @@ kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/downloa
 kubectl apply -f https://raw.githubusercontent.com/nginxinc/nginx-gateway-fabric/v1.4.0/deploy/crds.yaml
 kubectl apply -f https://raw.githubusercontent.com/nginxinc/nginx-gateway-fabric/v1.4.0/deploy/default/deploy.yaml
 kubectl rollout status deployment nginx-gateway -n nginx-gateway --timeout=300s
-kubectl apply -f k8s/gateway.yaml
+kubectl apply -f https://raw.githubusercontent.com/mpauloprado/guess_game_k8s/main/k8s/gateway.yaml
 ```
 
 O primeiro comando pode mostrar avisos de `last-applied-configuration`; pode ignorar. Depois, liberar a porta e abrir
@@ -111,7 +111,7 @@ kubectl port-forward --address 0.0.0.0 svc/nginx-gateway -n nginx-gateway 8081:8
 
 ## Atualizar um componente
 
-É só trocar a versão da imagem. Exemplo com o banco:
+Dentro da pasta `guess_game_k8s`, é só trocar a versão da imagem. Exemplo com o banco:
 
 ```bash
 helm upgrade guess-game k8s/guess-game --set postgres.image=postgres:16.8-alpine
