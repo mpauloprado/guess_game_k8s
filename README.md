@@ -30,10 +30,17 @@ kubectl rollout status deployment backend --timeout=600s
 kubectl rollout status deployment frontend --timeout=600s
 ```
 
-Liberar a porta do frontend (o comando fica preso no terminal) e abrir **http://localhost:8080**:
+Conferir os componentes (pods `Running`, PVC `Bound` e o HPA mostrando a CPU):
 
 ```bash
-kubectl port-forward svc/frontend 8080:80
+kubectl get pods,svc,pvc,hpa
+```
+
+Liberar a porta do frontend (o comando fica preso no terminal) e abrir **http://localhost:8080**. Se o cluster estiver em
+outra máquina, como a VM do curso, abrir **http://IP-DA-VM:8080**:
+
+```bash
+kubectl port-forward --address 0.0.0.0 svc/frontend 8080:80
 ```
 
 Em **Maker** você cria um jogo com uma palavra e recebe o `game_id`. Em **Breaker** você informa o `game_id` e tenta
@@ -96,10 +103,10 @@ kubectl apply -f k8s/gateway.yaml
 ```
 
 O primeiro comando pode mostrar avisos de `last-applied-configuration`; pode ignorar. Depois, liberar a porta e abrir
-**http://localhost:8081**:
+**http://localhost:8081** (ou **http://IP-DA-VM:8081**):
 
 ```bash
-kubectl port-forward svc/nginx-gateway -n nginx-gateway 8081:80
+kubectl port-forward --address 0.0.0.0 svc/nginx-gateway -n nginx-gateway 8081:80
 ```
 
 ## Atualizar um componente
